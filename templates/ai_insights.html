@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-3xl font-bold mb-6">🧠 AI Prediction & Risk Intelligence</h2>
+
+<!-- 🔮 PREDICTION CARD -->
+<div class="bg-gradient-to-r from-purple-500 to-indigo-500 text-white p-6 rounded-xl shadow mb-6">
+    <h3 class="text-lg">Predicted Waste Volume</h3>
+    <p class="text-4xl font-bold mt-2">{{ prediction }}</p>
+    <p class="text-sm opacity-80">Next cycle estimation</p>
+</div>
+
+<!-- 📊 GRAPHS -->
+<div class="grid md:grid-cols-2 gap-6">
+
+    <!-- Trend -->
+    <div class="bg-white p-5 rounded-xl shadow">
+        <h3 class="font-semibold mb-3">📈 Waste Trend</h3>
+        <canvas id="trendChart"></canvas>
+    </div>
+
+    <!-- Risk -->
+    <div class="bg-white p-5 rounded-xl shadow">
+        <h3 class="font-semibold mb-3">⚠ Risk Distribution</h3>
+        <canvas id="riskChart"></canvas>
+    </div>
+
+</div>
+
+<!-- 💡 SUGGESTIONS -->
+<div class="bg-white p-5 rounded-xl shadow mt-6">
+    <h3 class="font-semibold mb-3">💡 AI Recommendations</h3>
+
+    {% for s in suggestions %}
+    <div class="bg-orange-50 p-3 rounded mb-2 border-l-4 border-orange-500">
+        {{ s }}
+    </div>
+    {% endfor %}
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+
+// Trend Chart
+const trendData = {{ trend|tojson }};
+new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+        labels: trendData.map(t => t[0]),
+        datasets: [{
+            label: 'Waste Volume',
+            data: trendData.map(t => t[1])
+        }]
+    }
+});
+
+// Risk Chart
+const riskData = {{ risks|tojson }};
+new Chart(document.getElementById('riskChart'), {
+    type: 'pie',
+    data: {
+        labels: riskData.map(r => r[0]),
+        datasets: [{
+            data: riskData.map(r => r[1])
+        }]
+    }
+});
+
+</script>
+
+{% endblock %}

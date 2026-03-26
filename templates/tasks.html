@@ -1,0 +1,203 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-3xl font-bold mb-6">📷 Smart Waste QR Scanner</h2>
+
+<div class="grid md:grid-cols-2 gap-6">
+
+    <!-- LEFT: SCANNER AND INPUTS -->
+    <div class="bg-white p-5 rounded-xl shadow">
+
+        <!-- LIVE SCANNER -->
+        <h3 class="font-semibold mb-3">Live QR Scanner</h3>
+        <div id="reader" style="width:100%; min-height:250px; border:2px dashed #FFD6C0; border-radius:10px;"></div>
+
+        <div class="flex gap-3 mt-4">
+            <button onclick="startScan()"
+                class="flex-1 p-3 rounded-lg text-white font-semibold
+                bg-gradient-to-r from-orange-400 to-orange-600
+                hover:from-orange-500 hover:to-orange-700
+                transform hover:scale-105 active:scale-95
+                transition-all duration-300 shadow-md hover:shadow-lg">
+                ▶ Start Scan
+            </button>
+            <button onclick="stopScan()"
+                class="flex-1 p-3 rounded-lg text-white font-semibold
+                bg-gradient-to-r from-gray-400 to-gray-600
+                hover:from-gray-500 hover:to-gray-700
+                transform hover:scale-105 active:scale-95
+                transition-all duration-300 shadow-md hover:shadow-lg">
+                ⏹ Stop
+            </button>
+        </div>
+
+        <!-- IMAGE UPLOAD -->
+        <div class="mt-6">
+            <h4 class="font-semibold mb-2">Upload QR Image</h4>
+            <input type="file" id="qrImageInput" accept="image/*"
+                class="border p-2 rounded w-full">
+            <button onclick="scanImage()"
+                class="mt-2 w-full p-3 rounded-lg text-white font-semibold
+                bg-gradient-to-r from-orange-400 to-orange-600
+                hover:from-orange-500 hover:to-orange-700
+                transform hover:scale-105 active:scale-95
+                transition-all duration-300 shadow-md hover:shadow-lg">
+                📷 Scan Image
+            </button>
+        </div>
+
+        <!-- MANUAL JSON -->
+        <div class="mt-6">
+            <h4 class="font-semibold mb-2">Manual JSON Entry</h4>
+            <textarea id="jsonInput" rows="3" class="border p-2 rounded w-full"
+                placeholder='{"type":"Bio Waste","quantity":5,"source":"ICU","location":"Ward 2"}'></textarea>
+            <button onclick="processJSON()"
+                class="mt-2 w-full p-3 rounded-lg text-white font-semibold
+                bg-gradient-to-r from-orange-400 to-orange-600
+                hover:from-orange-500 hover:to-orange-700
+                transform hover:scale-105 active:scale-95
+                transition-all duration-300 shadow-md hover:shadow-lg">
+                Process JSON
+            </button>
+        </div>
+
+    </div>
+
+    <!-- RIGHT: RESULT AND CONFIRMATION -->
+    <div class="bg-white p-5 rounded-xl shadow">
+
+        <h3 class="font-semibold mb-3">Scan Result</h3>
+        <div id="resultContainer" class="space-y-2 text-sm text-gray-700">
+            <p>No scan yet</p>
+        </div>
+
+        <div id="alertBox" class="hidden mt-4 p-3 rounded text-sm"></div>
+
+        <form method="POST" action="/add" id="scanForm" class="mt-4 hidden">
+            <input type="hidden" name="waste_type" id="formType">
+            <input type="hidden" name="quantity" id="formQty">
+            <input type="hidden" name="source" id="formSource">
+            <input type="hidden" name="location" id="formLocation">
+            <button class="w-full p-3 rounded-lg text-white font-semibold
+                bg-gradient-to-r from-orange-400 to-orange-600
+                hover:from-orange-500 hover:to-orange-700
+                transform hover:scale-105 active:scale-95
+                transition-all duration-300 shadow-md hover:shadow-lg">
+                ✔ Confirm & Add Waste
+            </button>
+        </form>
+
+    </div>
+
+</div>
+
+<!-- HTML5 QR LIB -->
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<script>
+let html5QrCode = null;
+
+// --- START CAMERA SCAN ---
+function startScan() {
+    if(html5QrCode) html5QrCode.stop().catch(()=>{});
+    html5QrCode = new Html5Qrcode("reader");
+    html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 250 },
+        (decodedText) => {
+            processQR(decodedText);
+            stopScan();
+        },
+        (err) => { console.log(err); }
+    ).catch(err => alert("Camera Error: " + err));
+}
+
+// --- STOP CAMERA ---
+function stopScan() {
+    if(html5QrCode) {
+        html5QrCode.stop().catch(err=>console.log(err));
+    }
+}
+
+// --- IMAGE SCAN ---
+function scanImage() {
+    const file = document.getElementById("qrImageInput").files[0];
+    if(!file){ showAlert("Upload image first","error"); return; }
+
+    const temp = new Html5Qrcode("reader");
+    temp.scanFile(file, true)
+        .then(text => processQR(text))
+        .catch(()=>showAlert("Scan failed","error"));
+}
+
+// --- MANUAL JSON ---
+function processJSON() {
+    const jsonStr = document.getElementById("jsonInput").value;
+    if(!jsonStr) { showAlert("Enter JSON data","error"); return; }
+    processQR(jsonStr);
+}
+
+// --- PROCESS QR / JSON ---
+function processQR(data){
+    let parsed;
+    try{ parsed = JSON.parse(data); }
+    catch{ showAlert("Invalid JSON/QR","error"); return; }
+
+    const type = parsed.type || parsed.waste_type;
+    const qty = parsed.quantity;
+    const source = parsed.source;
+    const location = parsed.location;
+    const bin = getBin(type);
+    const risk = getRisk(type, qty);
+
+    // Update result UI
+    document.getElementById("resultContainer").innerHTML = `
+        <p><b>Type:</b> ${type}</p>
+        <p><b>Qty:</b> ${qty}</p>
+        <p><b>Source:</b> ${source}</p>
+        <p><b>Location:</b> ${location}</p>
+        <p><b>Bin:</b> ${bin}</p>
+        <p><b>Risk:</b> ${risk}</p>
+    `;
+
+    // Populate hidden form
+    document.getElementById("formType").value = type;
+    document.getElementById("formQty").value = qty;
+    document.getElementById("formSource").value = source;
+    document.getElementById("formLocation").value = location;
+
+    document.getElementById("scanForm").classList.remove("hidden");
+
+    if(risk === "High") showAlert("🚨 High Risk Waste","critical");
+    else showAlert("✅ Waste ready to add","success");
+}
+
+// --- BIN CALCULATION ---
+function getBin(type){
+    return {
+        "Bio Waste":"Yellow",
+        "Plastic":"Red",
+        "Sharps":"White",
+        "Glass":"Blue"
+    }[type] || "General";
+}
+
+// --- RISK CALCULATION ---
+function getRisk(type, qty){
+    if(type==="Sharps" || qty>10) return "High";
+    if(type==="Bio Waste") return "Medium";
+    return "Low";
+}
+
+// --- ALERT BOX ---
+function showAlert(msg,type){
+    const box = document.getElementById("alertBox");
+    box.classList.remove("hidden");
+    box.className = type==="error" ? "mt-4 p-3 bg-red-100 text-red-700 rounded" :
+                    type==="critical" ? "mt-4 p-3 bg-red-200 text-red-800 rounded" :
+                    "mt-4 p-3 bg-green-100 text-green-700 rounded";
+    box.innerText = msg;
+}
+</script>
+
+{% endblock %}

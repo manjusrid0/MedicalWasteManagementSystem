@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-2xl font-bold mb-4">Smart Bin Inventory</h2>
+
+<!-- SUMMARY -->
+<div class="grid grid-cols-3 gap-4 mb-6">
+    <div class="bg-red-100 p-4 rounded">Critical: <span id="critical"></span></div>
+    <div class="bg-yellow-100 p-4 rounded">Warning: <span id="warning"></span></div>
+    <div class="bg-green-100 p-4 rounded">Healthy: <span id="healthy"></span></div>
+</div>
+
+<!-- BINS -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+{% for bin in bins %}
+<div class="p-4 bg-white rounded shadow bin-card"
+     data-capacity="{{ bin.capacity }}"
+     data-status="{{ bin.status }}">
+
+    <h3 class="font-bold">Bin #{{ bin.id }}</h3>
+    <p>{{ bin.location }}</p>
+
+    <p class="mt-2">Capacity: {{ bin.capacity }}%</p>
+
+    <div class="w-full bg-gray-200 h-3 rounded">
+        <div class="h-3 bg-blue-500 bar" style="width:0%"></div>
+    </div>
+
+    <p class="mt-2 status-text"></p>
+
+    <div class="flex gap-2 mt-3">
+        <button onclick="pickup({{ bin.id }})"
+                class="bg-green-500 text-white px-3 py-1 rounded">
+            Pickup
+        </button>
+
+        <button onclick="reportIssue({{ bin.id }})"
+                class="bg-red-500 text-white px-3 py-1 rounded">
+            Report
+        </button>
+    </div>
+
+</div>
+{% endfor %}
+
+</div>
+
+<script>
+
+// CATEGORY LOGIC
+function getType(status, cap){
+    if(status === "Damaged" || cap >= 80) return "critical";
+    if(cap >= 50) return "warning";
+    return "healthy";
+}
+
+// LOAD
+document.addEventListener("DOMContentLoaded", () => {
+
+    let c=0,w=0,h=0;
+
+    document.querySelectorAll('.bin-card').forEach(card=>{
+        let cap = parseInt(card.dataset.capacity);
+        let status = card.dataset.status;
+
+        let type = getType(status, cap);
+
+        if(type==="critical") c++;
+        else if(type==="warning") w++;
+        else h++;
+
+        // bar animation
+        let bar = card.querySelector('.bar');
+        let width=0;
+
+        let int = setInterval(()=>{
+            if(width>=cap) clearInterval(int);
+            else{
+                width++;
+                bar.style.width = width+"%";
+            }
+        },10);
+
+        // status text
+        let text = card.querySelector('.status-text');
+        if(type==="critical") text.innerHTML="⚠ Immediate Action";
+        else if(type==="warning") text.innerHTML="Monitor";
+        else text.innerHTML="Normal";
+    });
+
+    document.getElementById("critical").innerText=c;
+    document.getElementById("warning").innerText=w;
+    document.getElementById("healthy").innerText=h;
+});
+
+// ACTIONS
+function pickup(id){
+    fetch(`/pickup/${id}`, {method:"POST"})
+    .then(res=>res.json())
+    .then(d=>{
+        alert(d.message);
+        location.reload();
+    });
+}
+
+function reportIssue(id){
+    fetch(`/report/${id}`, {method:"POST"})
+    .then(res=>res.json())
+    .then(d=>{
+        alert(d.message);
+        location.reload();
+    });
+}
+
+</script>
+
+{% endblock %}

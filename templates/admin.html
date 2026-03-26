@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-3xl font-bold mb-6">👑 Admin Control Panel</h2>
+
+<!-- 🔢 KPI CARDS -->
+<div class="grid md:grid-cols-4 gap-6 mb-6">
+
+    <div class="bg-white p-5 rounded-xl shadow hover:shadow-xl transition">
+        <h3 class="text-gray-500 text-sm">Total Waste</h3>
+        <p class="text-3xl font-bold mt-2">{{ total }}</p>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl shadow hover:shadow-xl transition">
+        <h3 class="text-gray-500 text-sm">Pending</h3>
+        <p class="text-3xl font-bold text-red-500 mt-2">{{ pending }}</p>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl shadow hover:shadow-xl transition">
+        <h3 class="text-gray-500 text-sm">High Risk</h3>
+        <p class="text-3xl font-bold text-orange-500 mt-2">{{ high_risk }}</p>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl shadow hover:shadow-xl transition">
+        <h3 class="text-gray-500 text-sm">Active Tasks</h3>
+        <p class="text-3xl font-bold text-blue-500 mt-2">{{ active_tasks }}</p>
+    </div>
+
+</div>
+
+<!-- 📊 SYSTEM HEALTH -->
+<div class="grid md:grid-cols-2 gap-6 mb-6">
+
+    <!-- Compliance -->
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h3 class="text-lg font-semibold mb-3">🛡 Compliance Score</h3>
+
+        <p class="text-4xl font-bold
+            {% if compliance > 80 %}text-green-500
+            {% elif compliance > 50 %}text-yellow-500
+            {% else %}text-red-500
+            {% endif %}
+        ">
+            {{ compliance }}%
+        </p>
+
+        <p class="text-sm text-gray-500 mt-2">
+            Based on segregation & disposal efficiency
+        </p>
+    </div>
+
+    <!-- Trend -->
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h3 class="text-lg font-semibold mb-3">📈 Waste Trend</h3>
+
+        <p class="text-2xl font-bold
+            {% if trend == 'Increasing' %}text-red-500
+            {% elif trend == 'Decreasing' %}text-green-500
+            {% else %}text-gray-500
+            {% endif %}
+        ">
+            {{ trend }}
+        </p>
+
+        <p class="text-sm text-gray-500 mt-2">
+            Compared to previous day activity
+        </p>
+    </div>
+
+</div>
+
+<!-- ⚡ QUICK ACTIONS -->
+<div class="bg-white p-6 rounded-xl shadow mb-6">
+
+    <h3 class="text-lg font-semibold mb-4">⚡ Quick Actions</h3>
+
+    <div class="grid md:grid-cols-4 gap-4">
+
+        <a href="/add"
+        class="bg-orange-400 text-white p-4 rounded-lg text-center hover:bg-orange-500 transition">
+            ➕ Add Waste
+        </a>
+
+        <a href="/dashboard"
+        class="bg-blue-400 text-white p-4 rounded-lg text-center hover:bg-blue-500 transition">
+            📊 Dashboard
+        </a>
+
+        <a href="/alerts"
+        class="bg-red-400 text-white p-4 rounded-lg text-center hover:bg-red-500 transition">
+            🚨 Alerts
+        </a>
+
+        <a href="/export"
+        class="bg-green-400 text-white p-4 rounded-lg text-center hover:bg-green-500 transition">
+            📤 Export
+        </a>
+
+    </div>
+
+</div>
+
+<!-- 📌 SYSTEM INSIGHT -->
+<div class="bg-white p-6 rounded-xl shadow">
+
+    <h3 class="text-lg font-semibold mb-3">📌 System Insight</h3>
+
+    <p class="text-gray-700 leading-relaxed">
+
+        {% if compliance < 50 %}
+            🚨 System is non-compliant. Immediate corrective action required.
+        {% elif pending > total * 0.5 %}
+            ⚠ High backlog of waste. Increase disposal efficiency.
+        {% elif trend == 'Increasing' %}
+            📈 Waste generation is rising. Monitor sources closely.
+        {% elif trend == 'Decreasing' %}
+            ✅ Waste generation is under control. Good job.
+        {% else %}
+            ⚖ System is stable. Maintain current operations.
+        {% endif %}
+
+    </p>
+
+</div>
+
+{% endblock %}

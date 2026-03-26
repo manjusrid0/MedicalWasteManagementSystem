@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-2xl font-semibold mb-6">➕ Add Medical Waste</h2>
+
+<div class="max-w-2xl bg-white p-6 rounded-xl shadow">
+
+    <!-- SUCCESS MESSAGE -->
+    {% if request.args.get('success') %}
+    <div class="bg-green-100 text-green-700 p-3 rounded mb-4">
+        ✅ Waste added successfully!
+    </div>
+    {% endif %}
+
+    <!-- FORM -->
+    <form method="POST" class="space-y-4">
+
+        <!-- Waste Type -->
+        <div>
+            <label class="block mb-1 font-medium">Waste Type</label>
+            <select name="waste_type" id="waste_type"
+                class="w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-orange-300">
+                <option value="">-- Select Waste Type --</option>
+                <option>Bio Waste</option>
+                <option>Plastic</option>
+                <option>Sharps</option>
+                <option>Glass</option>
+            </select>
+        </div>
+
+        <!-- Quantity -->
+        <div>
+            <label class="block mb-1 font-medium">Quantity</label>
+            <input type="number" name="quantity" id="quantity"
+                placeholder="Enter quantity"
+                class="w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-orange-300">
+        </div>
+
+        <!-- Source -->
+        <div>
+            <label class="block mb-1 font-medium">Source (Department / Room)</label>
+            <input type="text" name="source"
+                placeholder="e.g., ICU, Lab, Ward 3"
+                class="w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-orange-300">
+        </div>
+
+        <!-- Location -->
+        <div>
+            <label class="block mb-1 font-medium">Location</label>
+            <input type="text" name="location"
+                placeholder="e.g., Block A - Floor 2"
+                class="w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-orange-300">
+        </div>
+
+        <!-- AUTO BIN DISPLAY -->
+        <div>
+            <label class="block mb-1 font-medium">Suggested Bin</label>
+            <input type="text" id="bin_display" readonly
+                class="w-full p-2 border rounded bg-gray-100">
+        </div>
+
+        <!-- SUBMIT -->
+        <button type="submit"
+            class="w-full bg-orange-500 text-white py-2 rounded-lg hover:bg-orange-600 transition">
+            Submit Waste
+        </button>
+
+    </form>
+
+</div>
+
+<!-- 🔥 SMART BIN AUTO-SUGGEST SCRIPT -->
+<script>
+const wasteType = document.getElementById("waste_type");
+const binDisplay = document.getElementById("bin_display");
+
+const binMap = {
+    "Bio Waste": "Yellow Bin",
+    "Plastic": "Red Bin",
+    "Sharps": "White Bin",
+    "Glass": "Blue Bin"
+};
+
+wasteType.addEventListener("change", () => {
+    const selected = wasteType.value;
+    binDisplay.value = binMap[selected] || "";
+});
+</script>
+
+{% endblock %}

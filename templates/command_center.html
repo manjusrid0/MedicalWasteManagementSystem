@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% block title %}Command Center{% endblock %}
+
+{% block content %}
+
+<div class="max-w-7xl mx-auto">
+
+    <!-- HEADER -->
+    <h2 class="text-2xl font-bold mb-4">🧠 Live Command Center</h2>
+
+    <!-- STATUS BAR -->
+    <div class="bg-red-500 text-white p-3 rounded mb-6 flex justify-between">
+        <span>🚨 Real-Time Monitoring Active</span>
+        <span id="time"></span>
+    </div>
+
+    <!-- STATS -->
+    <div id="stats" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"></div>
+
+    <!-- MAIN GRID -->
+    <div class="grid md:grid-cols-3 gap-6">
+
+        <!-- BINS -->
+        <div class="bg-white p-4 rounded shadow">
+            <h3 class="font-bold mb-2">🗑 Bin Load</h3>
+            <div id="bins"></div>
+        </div>
+
+        <!-- STAFF -->
+        <div class="bg-white p-4 rounded shadow">
+            <h3 class="font-bold mb-2">👷 Staff</h3>
+            <div id="staff"></div>
+        </div>
+
+        <!-- ALERTS -->
+        <div class="bg-white p-4 rounded shadow">
+            <h3 class="font-bold text-red-500 mb-2">🚨 Alerts</h3>
+            <div id="alerts"></div>
+        </div>
+
+    </div>
+
+    <!-- LIVE FEED -->
+    <div class="bg-white p-4 rounded shadow mt-6">
+        <h3 class="font-bold mb-2">📡 Live Feed</h3>
+        <div id="feed" class="h-60 overflow-y-auto"></div>
+    </div>
+
+</div>
+
+<script>
+
+// ⏰ CLOCK
+setInterval(() => {
+    document.getElementById("time").innerText =
+        new Date().toLocaleTimeString();
+}, 1000);
+
+
+// 🚀 LOAD DATA
+async function loadData(){
+    try{
+        let res = await fetch('/api/dashboard');
+        let data = await res.json();
+
+        // 📊 STATS
+        document.getElementById("stats").innerHTML = `
+            <div class="bg-blue-100 p-3 rounded">
+                <p>Total Waste</p>
+                <h2 class="text-xl font-bold">${data.waste_count}</h2>
+            </div>
+            <div class="bg-red-100 p-3 rounded">
+                <p>Alerts</p>
+                <h2 class="text-xl font-bold">${data.alert_count}</h2>
+            </div>
+            <div class="bg-green-100 p-3 rounded">
+                <p>Staff</p>
+                <h2 class="text-xl font-bold">${data.staff_count}</h2>
+            </div>
+            <div class="bg-yellow-100 p-3 rounded">
+                <p>Bins</p>
+                <h2 class="text-xl font-bold">${data.bin_count}</h2>
+            </div>
+        `;
+
+        // 🗑 BINS
+        document.getElementById("bins").innerHTML = data.bins.map(b => {
+            let percent = (b.level / 100) * 100;
+            return `
+                <div class="mb-2">
+                    <div class="flex justify-between">
+                        <span>${b.name}</span>
+                        <span>${percent.toFixed(1)}%</span>
+                    </div>
+                    <div class="bg-gray-200 h-2 rounded">
+                        <div class="bg-blue-500 h-2 rounded" style="width:${percent}%"></div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        // 👷 STAFF
+        document.getElementById("staff").innerHTML = data.staff.map(s => `
+            <div class="flex justify-between border-b py-1">
+                <span>${s.name}</span>
+                <span>${s.tasks}</span>
+            </div>
+        `).join("");
+
+        // 🚨 ALERTS
+        document.getElementById("alerts").innerHTML = data.alerts.map(a => `
+            <div class="bg-red-100 p-2 mb-2 rounded text-sm">
+                <b>${a.type}</b> (${a.value})<br>
+                <small>${a.location}</small>
+            </div>
+        `).join("");
+
+        // 📡 FEED
+        document.getElementById("feed").innerHTML = data.feed.map(f => `
+            <div class="flex justify-between border-b py-1 text-sm">
+                <span>${f.name}</span>
+                <span>${f.time}</span>
+            </div>
+        `).join("");
+
+    } catch(err){
+        console.error(err);
+    }
+}
+
+// 🔁 AUTO REFRESH
+setInterval(loadData, 3000);
+loadData();
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,203 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-3xl font-bold mb-6 text-red-600">⚠ Alerts & Notifications</h2>
+
+<!-- 🔢 SUMMARY -->
+<div class="grid grid-cols-3 gap-4 mb-6 text-center">
+    <div class="bg-red-100 p-4 rounded shadow">
+        <h3 class="text-xl font-bold text-red-700" id="criticalCount">0</h3>
+        <p>Critical</p>
+    </div>
+    <div class="bg-orange-100 p-4 rounded shadow">
+        <h3 class="text-xl font-bold text-orange-700" id="highCount">0</h3>
+        <p>High</p>
+    </div>
+    <div class="bg-yellow-100 p-4 rounded shadow">
+        <h3 class="text-xl font-bold text-yellow-700" id="mediumCount">0</h3>
+        <p>Medium</p>
+    </div>
+</div>
+
+<!-- 🔍 FILTER + SEARCH -->
+<div class="flex flex-wrap gap-3 mb-5">
+    <select id="severityFilter" class="border p-2 rounded">
+        <option value="All">All</option>
+        <option value="Critical">Critical</option>
+        <option value="High">High</option>
+        <option value="Medium">Medium</option>
+    </select>
+
+    <input type="text" id="searchBox" placeholder="Search type/location..."
+        class="border p-2 rounded w-60">
+
+    <label class="flex items-center gap-2">
+        <input type="checkbox" id="autoRefresh">
+        Auto Refresh (10s)
+    </label>
+</div>
+
+{% if alerts|length == 0 %}
+    <div class="bg-green-100 text-green-700 p-4 rounded shadow">
+        ✅ No alerts. System operating normally.
+    </div>
+{% else %}
+
+<div id="alertContainer" class="grid md:grid-cols-2 gap-5">
+
+    {% for alert in alerts %}
+    <div class="alert-box bg-white shadow-lg rounded-xl p-5 border-l-4"
+        data-severity="{{ alert.severity }}"
+        data-type="{{ alert.type }}"
+        data-location="{{ alert.location }}">
+
+        <!-- HEADER -->
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="text-lg font-semibold">
+                Waste ID: {{ alert.waste_id }}
+            </h3>
+
+            <span class="px-2 py-1 text-xs rounded-full font-semibold
+                {% if alert.severity == 'Critical' %} bg-red-100 text-red-700
+                {% elif alert.severity == 'High' %} bg-orange-100 text-orange-700
+                {% elif alert.severity == 'Medium' %} bg-yellow-100 text-yellow-700
+                {% endif %}
+            ">
+                {{ alert.severity }}
+            </span>
+        </div>
+
+        <!-- DETAILS -->
+        <div class="text-sm text-gray-700 space-y-1">
+            <p><b>Type:</b> {{ alert.type }}</p>
+            <p><b>Quantity:</b> {{ alert.quantity }}</p>
+            <p><b>Location:</b> {{ alert.location }}</p>
+            <p><b>Status:</b> {{ alert.status }}</p>
+            <p><b>Age:</b> {{ alert.age_hours }} hrs</p>
+        </div>
+
+        <!-- REASON -->
+        <div class="mt-3 font-semibold
+            {% if alert.severity == 'Critical' %} text-red-600
+            {% elif alert.severity == 'High' %} text-orange-600
+            {% elif alert.severity == 'Medium' %} text-yellow-600
+            {% endif %}
+        ">
+            🚨 {{ alert.reason }}
+        </div>
+
+        <!-- ACTION -->
+        {% if alert.status != 'Disposed' %}
+        <form action="/update/{{ alert.waste_id }}" method="POST" class="mt-4 flex gap-2">
+
+            <select name="status" class="border p-2 rounded w-full">
+                <option>Generated</option>
+                <option>Collected</option>
+                <option>Transported</option>
+                <option>Disposed</option>
+            </select>
+
+            <button onclick="return confirm('Confirm update?')"
+                class="bg-orange-500 text-white px-3 py-2 rounded hover:bg-orange-600 transition">
+                Update
+            </button>
+        </form>
+        {% endif %}
+
+    </div>
+    {% endfor %}
+
+</div>
+
+{% endif %}
+
+<!-- 🔥 PASS DATA -->
+<script>
+const alertData = {{ alerts | tojson }};
+</script>
+
+<!-- ⚙️ SMART ENGINE -->
+<script>
+function speak(msg) {
+    if (!msg) return;
+
+    window.speechSynthesis.cancel();
+    const speech = new SpeechSynthesisUtterance(msg);
+    window.speechSynthesis.speak(speech);
+}
+
+// 📊 COUNT ENGINE
+function updateCounts() {
+    let c = 0, h = 0, m = 0;
+
+    alertData.forEach(a => {
+        if (a.status === "Disposed") return;
+
+        if (a.severity === "Critical") c++;
+        else if (a.severity === "High") h++;
+        else if (a.severity === "Medium") m++;
+    });
+
+    document.getElementById("criticalCount").innerText = c;
+    document.getElementById("highCount").innerText = h;
+    document.getElementById("mediumCount").innerText = m;
+
+    return {c, h, m};
+}
+
+// 🔊 VOICE ENGINE
+function runVoice() {
+    const {c, h, m} = updateCounts();
+
+    if (c > 0) {
+        speak("Critical waste detected. Immediate action required.");
+    }
+    else if (h > 0) {
+        speak("High priority waste pending.");
+    }
+    else if (m > 0) {
+        speak("Medium level alerts present.");
+    }
+}
+
+// 🔍 FILTER ENGINE
+function applyFilters() {
+    const severity = document.getElementById("severityFilter").value.toLowerCase();
+    const search = document.getElementById("searchBox").value.toLowerCase();
+
+    document.querySelectorAll(".alert-box").forEach(box => {
+        const s = box.dataset.severity.toLowerCase();
+        const type = box.dataset.type.toLowerCase();
+        const loc = box.dataset.location.toLowerCase();
+
+        let visible = true;
+
+        if (severity !== "all" && s !== severity) visible = false;
+        if (!type.includes(search) && !loc.includes(search)) visible = false;
+
+        box.style.display = visible ? "block" : "none";
+    });
+}
+
+// 🔄 AUTO REFRESH
+let refreshInterval = null;
+
+document.getElementById("autoRefresh").addEventListener("change", function () {
+    if (this.checked) {
+        refreshInterval = setInterval(() => location.reload(), 10000);
+    } else {
+        clearInterval(refreshInterval);
+    }
+});
+
+// 🎯 INIT
+window.onload = () => {
+    updateCounts();
+    runVoice();
+
+    document.getElementById("severityFilter").addEventListener("change", applyFilters);
+    document.getElementById("searchBox").addEventListener("keyup", applyFilters);
+};
+</script>
+
+{% endblock %}

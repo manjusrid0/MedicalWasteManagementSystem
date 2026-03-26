@@ -1,0 +1,249 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-3xl font-bold mb-6">🏥 Smart Waste & Multi-Hospital Dashboard</h2>
+
+<div class="grid md:grid-cols-2 gap-6">
+
+  <!-- LEFT PANEL: Waste Input -->
+  <div class="bg-white p-6 rounded-xl shadow-lg">
+    <h3 class="text-xl font-semibold mb-4">Add New Waste</h3>
+
+    <!-- Camera QR Scan -->
+    <div class="mb-4">
+      <h4 class="font-semibold mb-2">Live QR Scan</h4>
+      <div id="reader" class="border-dashed border-2 rounded p-2 mb-2" style="min-height:200px;"></div>
+      <div class="flex gap-2">
+        <button onclick="startScan()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded p-2">▶ Start Scan</button>
+        <button onclick="stopScan()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white rounded p-2">⏹ Stop</button>
+      </div>
+    </div>
+
+    <!-- Image Upload -->
+    <div class="mb-4">
+      <h4 class="font-semibold mb-2">Upload QR Image</h4>
+      <input type="file" id="qrImageInput" accept="image/*" class="border p-2 rounded w-full mb-2">
+      <button onclick="scanImage()" class="w-full bg-orange-500 hover:bg-orange-600 text-white rounded p-2">📷 Scan Image</button>
+    </div>
+
+    <!-- Manual JSON Entry -->
+    <div>
+      <h4 class="font-semibold mb-2">Manual JSON Entry</h4>
+      <textarea id="jsonInput" class="w-full p-2 border rounded mb-2" placeholder='{"type":"Bio Waste","quantity":5,"source":"ICU","location":"Ward 2","hospital":"City Hospital","zone":"Zone A"}'></textarea>
+      <button onclick="processJSON()" class="w-full bg-orange-500 hover:bg-orange-600 text-white rounded p-2">✔ Process JSON</button>
+    </div>
+
+    <!-- Scan Result & Alerts -->
+    <div id="resultContainer" class="mt-4 text-gray-700"></div>
+    <div id="alertBox" class="hidden mt-2 p-2 rounded text-sm"></div>
+  </div>
+
+  <!-- RIGHT PANEL: Dashboard -->
+  <div>
+    <h3 class="text-xl font-semibold mb-4">Dashboard</h3>
+
+    <!-- Hospital & Zone Select -->
+    <div class="flex flex-wrap gap-2 mb-4">
+      <select id="hospitalSelect" class="p-2 border rounded" onchange="updateDashboard()"></select>
+      <select id="zoneSelect" class="p-2 border rounded" onchange="updateZoneData()"></select>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-2 gap-4 mb-4">
+      <div class="bg-white rounded-xl shadow p-3 text-center">
+        <h4 class="text-gray-500 mb-1">Total Bins</h4>
+        <p class="text-2xl font-bold" id="totalBins">0</p>
+      </div>
+      <div class="bg-white rounded-xl shadow p-3 text-center">
+        <h4 class="text-gray-500 mb-1">Critical Bins</h4>
+        <p class="text-2xl font-bold text-red-600" id="criticalBins">0</p>
+      </div>
+      <div class="bg-white rounded-xl shadow p-3 text-center">
+        <h4 class="text-gray-500 mb-1">Healthy Bins</h4>
+        <p class="text-2xl font-bold text-green-600" id="healthyBins">0</p>
+      </div>
+      <div class="bg-white rounded-xl shadow p-3 text-center">
+        <h4 class="text-gray-500 mb-1">Average Capacity</h4>
+        <div class="w-full bg-gray-200 h-4 rounded-full overflow-hidden">
+          <div id="avgCapacityBar" class="h-4 bg-yellow-500 w-0 transition-all"></div>
+        </div>
+        <p class="text-sm mt-1" id="avgCapacity">0%</p>
+      </div>
+    </div>
+
+    <!-- Zone Data Table -->
+    <div class="bg-white rounded-xl shadow p-4">
+      <h4 class="font-semibold mb-2">Zone Data</h4>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left table-auto border-collapse">
+          <thead class="bg-gray-100">
+            <tr>
+              <th class="p-2 border-b">Bin ID</th>
+              <th class="p-2 border-b">Status</th>
+              <th class="p-2 border-b">Capacity</th>
+              <th class="p-2 border-b">Usage</th>
+            </tr>
+          </thead>
+          <tbody id="zoneTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HTML5 QR Lib -->
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<script>
+let html5QrCode = null;
+
+// --- Initialize Hospitals and Zones
+const hospitalData = {};
+let wasteData = []; // All added waste
+
+function initializeDemoData() {
+    const hospitals = ["City Hospital","Green Valley Clinic"];
+    const zones = ["Zone A","Zone B","Zone C"];
+
+    hospitals.forEach(h => { hospitalData[h] = {}; zones.forEach(z => hospitalData[h][z] = []); });
+
+    // Fill some demo bins
+    hospitalData["City Hospital"]["Zone A"] = [
+        {id:1,status:"Healthy",capacity:80},
+        {id:2,status:"Critical",capacity:30}
+    ];
+    hospitalData["City Hospital"]["Zone B"] = [
+        {id:3,status:"Healthy",capacity:70}
+    ];
+    hospitalData["Green Valley Clinic"]["Zone A"] = [
+        {id:4,status:"Healthy",capacity:90},
+        {id:5,status:"Needs Replacement",capacity:40}
+    ];
+    hospitalData["Green Valley Clinic"]["Zone C"] = [
+        {id:6,status:"Critical",capacity:20}
+    ];
+
+    const hospitalSelect = document.getElementById("hospitalSelect");
+    const zoneSelect = document.getElementById("zoneSelect");
+
+    hospitalSelect.innerHTML = ""; zoneSelect.innerHTML = "";
+    Object.keys(hospitalData).forEach(h => hospitalSelect.innerHTML += `<option value="${h}">${h}</option>`);
+    Object.keys(hospitalData[hospitalSelect.value]).forEach(z => zoneSelect.innerHTML += `<option value="${z}">${z}</option>`);
+}
+
+initializeDemoData();
+
+// --- QR Scan Functions
+function startScan(){
+    html5QrCode = new Html5Qrcode("reader");
+    html5QrCode.start({facingMode:"environment"},{fps:10,qrbox:250},
+        decodedText => { processQR(decodedText); stopScan(); },
+        err => console.log(err)
+    ).catch(err => alert("Camera Error: "+err));
+}
+
+function stopScan(){
+    if(html5QrCode) html5QrCode.stop().catch(console.log);
+}
+
+function scanImage(){
+    const file = document.getElementById("qrImageInput").files[0];
+    if(!file){ showAlert("Upload image first","error"); return; }
+    const temp = new Html5Qrcode("reader");
+    temp.scanFile(file,true).then(text=>processQR(text)).catch(()=>showAlert("Scan failed","error"));
+}
+
+// --- Process Waste QR / JSON
+function processQR(data){
+    let parsed;
+    try{ parsed = JSON.parse(data); } catch { showAlert("Invalid JSON","error"); return; }
+
+    const type = parsed.type||parsed.waste_type;
+    const qty = parsed.quantity||1;
+    const source = parsed.source||"Unknown";
+    const location = parsed.location||"Unknown";
+    const hospital = parsed.hospital||document.getElementById("hospitalSelect").value;
+    const zone = parsed.zone||document.getElementById("zoneSelect").value;
+
+    const binStatus = type==="Sharps"||qty>10 ? "Critical" : type==="Bio Waste" ? "Medium" : "Healthy";
+    const capacity = Math.min(qty*10,100); // Example: scale qty to capacity%
+
+    const newBin = {id:wasteData.length+100, status:binStatus, capacity:capacity};
+    hospitalData[hospital][zone].push(newBin);
+    wasteData.push({type,qty,source,location,hospital,zone,bin:newBin});
+
+    // Show result
+    document.getElementById("resultContainer").innerHTML = `<p>Added Waste: <b>${type}</b> (${qty}) in <b>${hospital} / ${zone}</b></p>`;
+    showAlert("✅ Waste added successfully","success");
+
+    updateDashboard();
+}
+
+function processJSON(){ processQR(document.getElementById("jsonInput").value); }
+
+// --- Alerts
+function showAlert(msg,type){
+    const box = document.getElementById("alertBox");
+    box.classList.remove("hidden");
+    box.className = type==="error" ? "p-2 bg-red-100 text-red-700 rounded mt-2" : "p-2 bg-green-100 text-green-700 rounded mt-2";
+    box.innerText = msg;
+}
+
+// --- Update Dashboard
+function updateDashboard(){
+    const hospital = document.getElementById("hospitalSelect").value;
+    const zoneSelect = document.getElementById("zoneSelect");
+    zoneSelect.innerHTML = "";
+    Object.keys(hospitalData[hospital]).forEach(z => zoneSelect.innerHTML += `<option value="${z}">${z}</option>`);
+
+    updateSummary(); updateZoneData();
+}
+
+function updateSummary(){
+    const hospital = document.getElementById("hospitalSelect").value;
+    const zones = hospitalData[hospital];
+    let total=0,critical=0,healthy=0,capSum=0,count=0;
+
+    for(const z in zones){
+        zones[z].forEach(bin=>{
+            total++; capSum+=bin.capacity; count++;
+            if(bin.status==="Critical") critical++;
+            else if(bin.status==="Healthy") healthy++;
+        });
+    }
+
+    document.getElementById("totalBins").innerText = total;
+    document.getElementById("criticalBins").innerText = critical;
+    document.getElementById("healthyBins").innerText = healthy;
+    const avg = count? Math.round(capSum/count):0;
+    document.getElementById("avgCapacity").innerText = avg+"%";
+    document.getElementById("avgCapacityBar").style.width = avg+"%";
+}
+
+function updateZoneData(){
+    const hospital = document.getElementById("hospitalSelect").value;
+    const zone = document.getElementById("zoneSelect").value;
+    const tbody = document.getElementById("zoneTable");
+    tbody.innerHTML="";
+
+    const bins = hospitalData[hospital][zone]||[];
+    bins.forEach(bin=>{
+        const tr = document.createElement("tr"); tr.className="hover:bg-gray-50 transition";
+        tr.innerHTML=`
+            <td class="p-2 border-b">${bin.id}</td>
+            <td class="p-2 border-b"><span class="px-2 py-1 rounded-full text-white font-medium ${
+                bin.status==="Healthy"?"bg-green-500":bin.status==="Critical"?"bg-red-500":"bg-yellow-500 text-black"}">${bin.status}</span></td>
+            <td class="p-2 border-b">${bin.capacity}%</td>
+            <td class="p-2 border-b"><div class="w-full bg-gray-200 h-3 rounded-full overflow-hidden"><div class="h-3 rounded-full ${
+                bin.status==="Critical"?"bg-red-500":bin.status==="Healthy"?"bg-green-500":"bg-yellow-500"}" style="width:${bin.capacity}%;transition:width 0.5s;"></div></div></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// --- Auto-refresh every 15s
+setInterval(updateDashboard,15000);
+updateDashboard();
+</script>
+
+{% endblock %}

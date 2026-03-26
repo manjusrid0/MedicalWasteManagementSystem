@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-3xl font-bold mb-6">🗑 Smart Bin Monitoring</h2>
+
+<!-- 🔥 TOP BAR -->
+<div class="flex flex-wrap gap-4 justify-between items-center mb-6">
+
+    <!-- Search -->
+    <input id="searchInput" placeholder="Search bins..."
+        class="p-2 px-4 rounded-lg border w-60 focus:ring-2 focus:ring-orange-400">
+
+    <!-- Filter -->
+    <select id="filterStatus"
+        class="p-2 px-4 rounded-lg border focus:ring-2 focus:ring-orange-400">
+        <option value="all">All</option>
+        <option value="critical">Critical</option>
+        <option value="normal">Normal</option>
+    </select>
+
+    <!-- Status -->
+    <div class="text-sm text-gray-500">
+        Last updated: <span id="lastUpdated"></span>
+    </div>
+
+</div>
+
+<!-- 🔢 SUMMARY -->
+<div class="grid md:grid-cols-4 gap-4 mb-6">
+
+    <div class="bg-white p-4 rounded-xl shadow text-center">
+        <h3 class="text-gray-500 text-sm">Total</h3>
+        <p class="text-2xl font-bold">{{ data|length }}</p>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow text-center">
+        <h3 class="text-gray-500 text-sm">Critical</h3>
+        <p id="criticalCount" class="text-2xl font-bold text-red-500">0</p>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow text-center">
+        <h3 class="text-gray-500 text-sm">Avg Load</h3>
+        <p id="avgLoad" class="text-2xl font-bold text-orange-500">--%</p>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow text-center">
+        <h3 class="text-gray-500 text-sm">System</h3>
+        <p id="systemHealth" class="text-lg font-bold text-green-600">Healthy</p>
+    </div>
+
+</div>
+
+<!-- 📦 BIN GRID -->
+<div class="grid md:grid-cols-3 gap-6" id="binContainer">
+
+{% for bin in data %}
+
+    {% set color = bin[0] %}
+    {% set load = bin[1] if bin[1] else 0 %}
+    {% set capacity = 50 %}
+    {% set percent = (load / capacity * 100) if load else 0 %}
+    {% set display = percent if percent <= 100 else 100 %}
+
+    <div class="bin-card bg-white p-5 rounded-xl shadow hover:shadow-2xl transition transform hover:-translate-y-1
+        {% if percent > 80 %} border-2 border-red-400 {% endif %}
+    "
+    data-percent="{{percent}}"
+    data-name="{{color}}"
+    data-status="{% if percent > 80 %}critical{% else %}normal{% endif %}">
+
+        <!-- Header -->
+        <div class="flex justify-between mb-3">
+            <h3 class="text-lg font-semibold">{{color}} Bin</h3>
+
+            <span class="px-3 py-1 text-xs rounded-full font-semibold
+                {% if percent > 80 %} bg-red-100 text-red-700
+                {% elif percent > 50 %} bg-yellow-100 text-yellow-700
+                {% else %} bg-green-100 text-green-700
+                {% endif %}">
+                {% if percent > 80 %} Critical
+                {% elif percent > 50 %} Warning
+                {% else %} Normal
+                {% endif %}
+            </span>
+        </div>
+
+        <!-- Load -->
+        <p class="text-sm text-gray-600 mb-2">
+            {{load}} / {{capacity}}
+        </p>
+
+        <!-- Progress -->
+        <div class="relative w-full bg-gray-200 rounded-full h-4 mb-3 overflow-hidden">
+
+            <div class="h-4 rounded-full transition-all duration-700
+                {% if color == 'Yellow' %} bg-yellow-400
+                {% elif color == 'Red' %} bg-red-500
+                {% elif color == 'White' %} bg-gray-400
+                {% else %} bg-blue-500
+                {% endif %}"
+                style="width: {{display}}%">
+            </div>
+
+            <!-- % inside -->
+            <span class="absolute inset-0 flex items-center justify-center text-xs font-bold text-white">
+                {{percent|round(0)}}%
+            </span>
+        </div>
+
+        <!-- Status -->
+        <div class="text-sm">
+            {% if percent > 100 %}
+                <p class="text-red-700 font-bold animate-pulse">🚨 Overflow</p>
+            {% elif percent > 80 %}
+                <p class="text-red-600">🚨 Immediate pickup</p>
+            {% elif percent > 50 %}
+                <p class="text-yellow-600">⚠ Moderate load</p>
+            {% else %}
+                <p class="text-green-600">✅ Normal</p>
+            {% endif %}
+        </div>
+
+    </div>
+
+{% endfor %}
+
+</div>
+
+<!-- 🧠 INSIGHT -->
+<div class="bg-white p-5 rounded-xl shadow mt-6">
+    <h3 class="font-semibold mb-2">🧠 System Insight</h3>
+    <p id="systemInsight">Analyzing...</p>
+</div>
+
+<script>
+
+// 📊 ANALYSIS
+function analyze(){
+    const bins = document.querySelectorAll('.bin-card');
+
+    let total=0, critical=0;
+
+    bins.forEach(b=>{
+        let p = parseFloat(b.dataset.percent);
+        total += p;
+        if(p>80) critical++;
+    });
+
+    let avg = (total/bins.length).toFixed(1);
+
+    avgLoad.innerText = avg + "%";
+    criticalCount.innerText = critical;
+
+    // health
+    systemHealth.innerText =
+        critical > 2 ? "Critical" :
+        avg > 70 ? "Warning" : "Healthy";
+
+    systemHealth.className =
+        critical > 2 ? "text-red-600 font-bold" :
+        avg > 70 ? "text-yellow-600 font-bold" :
+        "text-green-600 font-bold";
+
+    // insight
+    systemInsight.innerText =
+        critical > 2 ? "🚨 Immediate action required" :
+        avg > 70 ? "⚠ High load system" :
+        "✅ Everything stable";
+}
+
+// 🔍 SEARCH
+searchInput.onkeyup = ()=>{
+    let val = searchInput.value.toLowerCase();
+    document.querySelectorAll('.bin-card').forEach(c=>{
+        c.style.display = c.dataset.name.toLowerCase().includes(val) ? "block":"none";
+    });
+}
+
+// 🎯 FILTER
+filterStatus.onchange = ()=>{
+    let val = filterStatus.value;
+    document.querySelectorAll('.bin-card').forEach(c=>{
+        c.style.display =
+            val==="all" || c.dataset.status===val ? "block":"none";
+    });
+}
+
+// ⏱ TIME
+function updateTime(){
+    let now = new Date();
+    lastUpdated.innerText = now.toLocaleTimeString();
+}
+
+setInterval(updateTime,1000);
+
+// INIT
+analyze();
+updateTime();
+
+</script>
+
+{% endblock %}

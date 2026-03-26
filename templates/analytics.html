@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-3xl font-bold mb-6">📊 Analytics & Insights</h2>
+
+<!-- 🔢 KPI INSIGHTS -->
+<div class="grid md:grid-cols-4 gap-4 mb-6">
+
+    <div class="bg-white p-4 rounded-xl shadow">
+        <h3 class="text-gray-500 text-sm">Total Entries</h3>
+        <p id="totalWaste" class="text-2xl font-bold">--</p>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow">
+        <h3 class="text-gray-500 text-sm">Total Quantity</h3>
+        <p id="totalQty" class="text-2xl font-bold text-green-500">--</p>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow">
+        <h3 class="text-gray-500 text-sm">Top Category</h3>
+        <p id="topCategory" class="text-2xl font-bold text-orange-500">--</p>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow">
+        <h3 class="text-gray-500 text-sm">High Risk Count</h3>
+        <p id="highRisk" class="text-2xl font-bold text-red-500">--</p>
+    </div>
+
+</div>
+
+<!-- 📊 CHARTS -->
+<div class="grid md:grid-cols-2 gap-6">
+
+    <!-- Bar -->
+    <div class="bg-white p-4 rounded-xl shadow">
+        <h3 class="font-semibold mb-2">Waste Distribution</h3>
+        <canvas id="barChart"></canvas>
+    </div>
+
+    <!-- Pie -->
+    <div class="bg-white p-4 rounded-xl shadow">
+        <h3 class="font-semibold mb-2">Category Share</h3>
+        <canvas id="pieChart"></canvas>
+    </div>
+
+</div>
+
+<!-- 📊 RISK CHART -->
+<div class="bg-white p-4 rounded-xl shadow mt-6">
+    <h3 class="font-semibold mb-2">⚠ Risk Distribution</h3>
+    <canvas id="riskChart"></canvas>
+</div>
+
+<!-- 📈 SYSTEM INSIGHT -->
+<div class="bg-white p-4 rounded-xl shadow mt-6">
+    <h3 class="font-semibold mb-2">🧠 System Insight</h3>
+    <p id="insightText" class="text-gray-700">Loading insights...</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+let barChart, pieChart, riskChart;
+let previousTotal = 0;
+
+function loadAnalytics(){
+    fetch('/analytics-data')
+    .then(res => res.json())
+    .then(res => {
+
+        const data = res.waste;
+        const totalEntries = res.total;
+        const riskData = res.risk || [];
+
+        const labels = data.map(x => x[0]);
+        const values = data.map(x => x[1]);
+
+        // 🔢 KPI
+        document.getElementById("totalWaste").innerText = totalEntries;
+
+        let totalQty = values.reduce((a,b)=>a+b,0);
+        document.getElementById("totalQty").innerText = totalQty;
+
+        let maxIndex = values.indexOf(Math.max(...values));
+        let topCategory = labels[maxIndex] || "N/A";
+        document.getElementById("topCategory").innerText = topCategory;
+
+        // Risk count
+        let highRiskCount = riskData.find(r => r[0] === "High");
+        document.getElementById("highRisk").innerText = highRiskCount ? highRiskCount[1] : 0;
+
+        // 📊 BAR
+        if(barChart) barChart.destroy();
+        barChart = new Chart(document.getElementById('barChart'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Waste Quantity',
+                    data: values
+                }]
+            }
+        });
+
+        // 🥧 PIE
+        if(pieChart) pieChart.destroy();
+        pieChart = new Chart(document.getElementById('pieChart'), {
+            type: 'pie',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values
+                }]
+            }
+        });
+
+        // ⚠ RISK CHART
+        if(riskChart) riskChart.destroy();
+        riskChart = new Chart(document.getElementById('riskChart'), {
+            type: 'doughnut',
+            data: {
+                labels: riskData.map(r => r[0]),
+                datasets: [{
+                    data: riskData.map(r => r[1])
+                }]
+            }
+        });
+
+        // 📈 TREND DETECTION
+        let trend = "Stable";
+        if(totalEntries > previousTotal) trend = "Increasing";
+        else if(totalEntries < previousTotal) trend = "Decreasing";
+
+        previousTotal = totalEntries;
+
+        // 🧠 SMART INSIGHT ENGINE
+        let insight = "";
+
+        if(highRiskCount && highRiskCount[1] > 5){
+            insight = "🚨 High-risk waste is rising. Immediate intervention required.";
+        }
+        else if(topCategory === "Bio Waste"){
+            insight = "⚠ Bio waste dominates. Strengthen handling protocols.";
+        }
+        else if(trend === "Increasing"){
+            insight = "📈 Waste generation is increasing. Monitor sources.";
+        }
+        else if(trend === "Decreasing"){
+            insight = "✅ Waste generation is reducing. System improving.";
+        }
+        else{
+            insight = "⚖ System stable. Maintain operations.";
+        }
+
+        document.getElementById("insightText").innerText = insight;
+
+    });
+}
+
+// Initial load
+loadAnalytics();
+
+// 🔄 AUTO REFRESH
+setInterval(loadAnalytics, 5000);
+
+</script>
+
+{% endblock %}

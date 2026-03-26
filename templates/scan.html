@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="text-3xl font-bold mb-6">📷 Scan Waste QR</h2>
+
+<div class="grid md:grid-cols-2 gap-6">
+
+    <!-- 🎥 SCANNER -->
+    <div class="bg-white p-5 rounded-xl shadow">
+
+        <h3 class="font-semibold mb-3">Live Scanner</h3>
+
+        <div id="reader" class="w-full"></div>
+
+        <button onclick="startScanner()"
+            class="mt-3 bg-orange-500 text-white px-4 py-2 rounded hover:bg-orange-600">
+            ▶ Start Scan
+        </button>
+
+        <button onclick="stopScanner()"
+            class="mt-3 bg-gray-400 text-white px-4 py-2 rounded hover:bg-gray-500">
+            ⏹ Stop
+        </button>
+
+    </div>
+
+    <!-- 📊 RESULT PANEL -->
+    <div class="bg-white p-5 rounded-xl shadow">
+
+        <h3 class="font-semibold mb-3">Scan Result</h3>
+
+        <div class="space-y-2 text-sm">
+
+            <p><b>Waste Type:</b> <span id="type">--</span></p>
+            <p><b>Quantity:</b> <span id="qty">--</span></p>
+            <p><b>Source:</b> <span id="source">--</span></p>
+            <p><b>Location:</b> <span id="location">--</span></p>
+            <p><b>Suggested Bin:</b> <span id="bin">--</span></p>
+            <p><b>Risk Level:</b> <span id="risk">--</span></p>
+
+        </div>
+
+        <!-- ALERT BOX -->
+        <div id="alertBox" class="hidden mt-4 p-3 rounded text-sm"></div>
+
+        <!-- ACTION -->
+        <form method="POST" action="/add" id="scanForm" class="mt-4 hidden">
+
+            <input type="hidden" name="waste_type" id="formType">
+            <input type="hidden" name="quantity" id="formQty">
+            <input type="hidden" name="source" id="formSource">
+            <input type="hidden" name="location" id="formLocation">
+
+            <button onclick="return confirm('Confirm waste entry?')"
+                class="bg-green-500 text-white w-full p-2 rounded hover:bg-green-600">
+                ✔ Confirm & Add Waste
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+<!-- 🔁 MANUAL ENTRY -->
+<div class="bg-white p-5 rounded-xl shadow mt-6">
+    <h3 class="font-semibold mb-3">Manual Entry (Fallback)</h3>
+
+    <input id="manualInput" placeholder='Paste QR JSON here'
+        class="w-full p-2 border rounded mb-2">
+
+    <button onclick="processManual()"
+        class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">
+        Process
+    </button>
+</div>
+
+<!-- 📦 QR LIB -->
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<script>
+
+let scanner;
+
+// 🔊 Voice
+function speak(msg){
+    const speech = new SpeechSynthesisUtterance(msg);
+    window.speechSynthesis.speak(speech);
+}
+
+// 🎯 BIN LOGIC
+function getBin(type){
+    return {
+        "Bio Waste": "Yellow",
+        "Plastic": "Red",
+        "Sharps": "White",
+        "Glass": "Blue"
+    }[type] || "Unknown";
+}
+
+// ⚠ RISK
+function getRisk(type, qty){
+    let score = 0;
+
+    if(type === "Sharps") score += 5;
+    if(type === "Bio Waste") score += 4;
+    if(qty > 10) score += 3;
+
+    if(score >= 7) return "High";
+    if(score >= 4) return "Medium";
+    return "Low";
+}
+
+// 🚀 PROCESS DATA
+function processData(data){
+
+    let parsed;
+
+    try{
+        parsed = JSON.parse(data);
+    } catch{
+        showAlert("Invalid QR format", "error");
+        speak("Invalid QR code");
+        return;
+    }
+
+    let type = parsed.type;
+    let qty = parsed.quantity;
+    let source = parsed.source;
+    let location = parsed.location;
+
+    let bin = getBin(type);
+    let risk = getRisk(type, qty);
+
+    // UI update
+    document.getElementById("type").innerText = type;
+    document.getElementById("qty").innerText = qty;
+    document.getElementById("source").innerText = source;
+    document.getElementById("location").innerText = location;
+    document.getElementById("bin").innerText = bin;
+    document.getElementById("risk").innerText = risk;
+
+    // Hidden form
+    document.getElementById("formType").value = type;
+    document.getElementById("formQty").value = qty;
+    document.getElementById("formSource").value = source;
+    document.getElementById("formLocation").value = location;
+
+    document.getElementById("scanForm").classList.remove("hidden");
+
+    // Alerts
+    if(risk === "High"){
+        showAlert("🚨 High risk waste detected!", "critical");
+        speak("High risk waste detected");
+    } else {
+        showAlert("✅ Waste verified", "success");
+    }
+}
+
+// 📦 ALERT UI
+function showAlert(msg, type){
+    const box = document.getElementById("alertBox");
+    box.classList.remove("hidden");
+
+    if(type === "error"){
+        box.className = "mt-4 p-3 bg-red-100 text-red-700 rounded";
+    }
+    else if(type === "critical"){
+        box.className = "mt-4 p-3 bg-red-200 text-red-800 rounded";
+    }
+    else{
+        box.className = "mt-4 p-3 bg-green-100 text-green-700 rounded";
+    }
+
+    box.innerText = msg;
+}
+
+// ▶ START
+function startScanner(){
+    scanner = new Html5Qrcode("reader");
+
+    scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 250 },
+        qrCodeMessage => {
+            processData(qrCodeMessage);
+            stopScanner();
+        }
+    );
+}
+
+// ⏹ STOP
+function stopScanner(){
+    if(scanner){
+        scanner.stop();
+    }
+}
+
+// ✍ MANUAL
+function processManual(){
+    const input = document.getElementById("manualInput").value;
+    processData(input);
+}
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Help Line - Smart Waste{% endblock %}
+
+{% block content %}
+<div class="container mx-auto mt-8 p-6 bg-white shadow-lg rounded-lg max-w-3xl">
+
+  <h2 class="text-3xl font-bold mb-4 text-orange-700">Help & Compliance</h2>
+  <p class="mb-6 text-gray-600">If complaints are not resolved or for official escalation, use the following government support:</p>
+
+  <div class="space-y-4">
+    <!-- CPCB -->
+    <a href="https://cpcb.nic.in/" target="_blank"
+       class="block p-4 border-l-4 border-orange-600 bg-orange-50 hover:bg-orange-100 rounded-lg shadow-md transition transform hover:scale-102">
+      <span class="font-semibold text-orange-800">Central Pollution Control Board (CPCB)</span><br>
+      National Waste Management Guidelines
+    </a>
+
+    <!-- Ministry of Environment -->
+    <a href="https://moef.gov.in/" target="_blank"
+       class="block p-4 border-l-4 border-orange-600 bg-orange-50 hover:bg-orange-100 rounded-lg shadow-md transition transform hover:scale-102">
+      <span class="font-semibold text-orange-800">Ministry of Environment, Forest and Climate Change</span><br>
+      Submit Grievance
+    </a>
+
+    <!-- Legal Compliance / Municipal Commission -->
+    <a href="https://www.indiacode.nic.in/" target="_blank"
+       class="block p-4 border-l-4 border-orange-600 bg-orange-50 hover:bg-orange-100 rounded-lg shadow-md transition transform hover:scale-102">
+      <span class="font-semibold text-orange-800">Legal Compliance / Municipal Commission</span>
+    </a>
+
+    <!-- Emergency Helpline -->
+    <a href="tel:+911234567890"
+       class="block p-4 border-l-4 border-orange-600 bg-orange-50 hover:bg-orange-100 rounded-lg shadow-md transition transform hover:scale-102">
+      <span class="font-semibold text-orange-800">Emergency Helpline:</span> +91-1234567890
+    </a>
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="max-w-4xl mx-auto">
+
+    <!-- 🔷 HEADER -->
+    <div class="bg-gradient-to-r from-blue-500 to-indigo-600 text-white p-6 rounded-2xl shadow-lg mb-6">
+        <h2 class="text-2xl font-bold">🤖 Smart Waste Assistant</h2>
+        <p class="text-sm opacity-90">Ask anything about waste, bins, alerts, or risks</p>
+    </div>
+
+    <!-- 💬 CHAT BOX -->
+    <div class="bg-white rounded-2xl shadow-lg p-4 h-[450px] overflow-y-auto mb-4" id="chatBox">
+        <div class="text-gray-500 text-sm">Assistant ready...</div>
+    </div>
+
+    <!-- 🧠 QUICK ACTIONS -->
+    <div class="flex flex-wrap gap-2 mb-4">
+        <button onclick="quickQuery('show critical bins')" class="px-3 py-2 bg-red-100 rounded-lg">Critical Bins</button>
+        <button onclick="quickQuery('high risk waste')" class="px-3 py-2 bg-yellow-100 rounded-lg">High Risk</button>
+        <button onclick="quickQuery('total waste today')" class="px-3 py-2 bg-blue-100 rounded-lg">Today Waste</button>
+        <button onclick="quickQuery('suggest actions')" class="px-3 py-2 bg-green-100 rounded-lg">Suggestions</button>
+    </div>
+
+    <!-- ✍ INPUT -->
+    <div class="flex gap-2">
+        <input type="text" id="userInput"
+               class="flex-1 p-3 border rounded-xl"
+               placeholder="Ask something..."
+               onkeypress="handleEnter(event)">
+        <button onclick="sendMessage()"
+                class="bg-blue-500 text-white px-4 rounded-xl">
+            Send
+        </button>
+    </div>
+
+</div>
+
+<script>
+
+// 💬 ADD MESSAGE
+function addMessage(text, type){
+    let box = document.getElementById("chatBox");
+
+    let div = document.createElement("div");
+    div.className = "mb-2 p-2 rounded-lg max-w-[75%] " +
+        (type === "user"
+            ? "bg-blue-500 text-white ml-auto"
+            : "bg-gray-200 text-black");
+
+    div.innerText = text;
+    box.appendChild(div);
+
+    box.scrollTop = box.scrollHeight;
+}
+
+// 🚀 SEND MESSAGE
+function sendMessage(){
+    let input = document.getElementById("userInput");
+    let msg = input.value.trim();
+
+    if(!msg) return;
+
+    addMessage(msg, "user");
+    input.value = "";
+
+    fetch("/assistant", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({query: msg})
+    })
+    .then(res => res.json())
+    .then(data => {
+        addMessage(data.response, "bot");
+    })
+    .catch(()=>{
+        addMessage("⚠ Server error", "bot");
+    });
+}
+
+// ⚡ QUICK QUERY
+function quickQuery(text){
+    document.getElementById("userInput").value = text;
+    sendMessage();
+}
+
+// ⌨ ENTER KEY
+function handleEnter(e){
+    if(e.key === "Enter"){
+        sendMessage();
+    }
+}
+
+</script>
+
+{% endblock %}
